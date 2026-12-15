@@ -20,3 +20,5 @@ accessible method net/minecraft/client/multiplayer/ClientChunkCache$Storage getC
 accessible method net/minecraft/client/multiplayer/ClientChunkCache$Storage getIndex (II)I
 
 accessible field net/minecraft/world/level/block/StairBlock baseState Lnet/minecraft/world/level/block/state/BlockState;
+
+accessible class com/mojang/renderpearl/backend/opengl/GlSampler
