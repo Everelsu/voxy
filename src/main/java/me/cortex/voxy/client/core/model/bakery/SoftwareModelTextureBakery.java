@@ -5,6 +5,7 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import me.cortex.voxy.client.core.model.ModelFactory;
 import me.cortex.voxy.common.util.UnsafeUtil;
+import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidRenderer;
@@ -94,13 +95,41 @@ public class SoftwareModelTextureBakery {
 
         List<BlockStateModelPart> out = new ArrayList<>();
         model.collectParts(new SingleThreadedRandomSource(42L), out);
+        boolean isLeaves = state.is(BlockTags.LEAVES);
         for (var part : out) {
             for (Direction direction : new Direction[]{Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null}) {
                 var quads = part.getQuads(direction);
                 for (var quad : quads) {
                     (quad.materialInfo().layer()==ChunkSectionLayer.TRANSLUCENT?this.translucentVC:this.opaqueVC)
-                            .quad(quad, state.is(BlockTags.LEAVES));
+                            .quad(quad, isLeaves);
                 }
+            }
+        }
+
+        //Fallback for Fabric Renderer API dynamic/contextual block models (e.g. HBM, CTM) whose collectParts() is empty
+        if (this.opaqueVC.isEmpty() && this.translucentVC.isEmpty()) {
+            try {
+                BlockAndTintGetter getter = new BlockAndTintGetter() {
+                    @Override public LevelLightEngine getLightEngine() { return LevelLightEngine.EMPTY; }
+                    @Override public int getBrightness(LightLayer type, BlockPos pos) { return 0; }
+                    @Override public CardinalLighting cardinalLighting() { return CardinalLighting.DEFAULT; }
+                    @Override public int getBlockTint(BlockPos pos, ColorResolver colorResolver) { return -1; }
+                    @Nullable @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
+                    @Override public BlockState getBlockState(BlockPos pos) {
+                        return pos.equals(BlockPos.ZERO) ? state : Blocks.AIR.defaultBlockState();
+                    }
+                    @Override public FluidState getFluidState(BlockPos pos) {
+                        return pos.equals(BlockPos.ZERO) ? state.getFluidState() : Blocks.AIR.defaultBlockState().getFluidState();
+                    }
+                    @Override public int getHeight() { return 16; }
+                    @Override public int getMinY() { return 0; }
+                };
+                var emitter = Renderer.get().quadEmitter(quad -> {
+                    (quad.chunkLayer() == ChunkSectionLayer.TRANSLUCENT ? this.translucentVC : this.opaqueVC)
+                            .quadView(quad, isLeaves);
+                });
+                model.emitQuads(emitter, getter, BlockPos.ZERO, state, new SingleThreadedRandomSource(42L), dir -> false);
+            } catch (Throwable ignored) {
             }
         }
     }

@@ -3,6 +3,7 @@ package me.cortex.voxy.client.core.model.bakery;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.cortex.voxy.common.util.MemoryBuffer;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadView;
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.MipmapStrategy;
@@ -119,6 +120,21 @@ public final class ReuseVertexConsumer implements VertexConsumer {
             this.setUv(UVPair.unpackU(puv),UVPair.unpackV(puv));
 
             this.meta(metadata|this.globalOrMetadata);
+        }
+        return this;
+    }
+
+    public ReuseVertexConsumer quadView(QuadView quad, boolean forceSolid) {
+        ChunkSectionLayer layer = quad.chunkLayer();
+        int meta = 0;
+        meta |= forceSolid ? 0 : (layer != null && layer != ChunkSectionLayer.SOLID ? 1 : 0);
+        meta |= quad.tintIndex() != -1 ? 4 : 0;
+        this.anyShaded |= quad.shadeDirectionOverride() == null;
+        this.ensureCanPut();
+        for (int i = 0; i < 4; i++) {
+            this.addVertex(quad.x(i), quad.y(i), quad.z(i));
+            this.setUv(quad.u(i), quad.v(i));
+            this.meta(meta | this.globalOrMetadata);
         }
         return this;
     }
