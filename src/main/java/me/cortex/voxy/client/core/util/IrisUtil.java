@@ -35,8 +35,8 @@ public class IrisUtil {
         return IRIS_INSTALLED && irisShadowActive0();
     }
 
-    public static void clearIrisSamplers() {
-        if (IRIS_INSTALLED) clearIrisSamplers0();
+    public static void clearIrisSamplers(int unitCount) {
+        if (IRIS_INSTALLED) clearIrisSamplers0(unitCount);
     }
     public static void reload() {
         if (IRIS_INSTALLED) reload0();
@@ -52,8 +52,8 @@ public class IrisUtil {
         }
     }
 
-    private static void clearIrisSamplers0() {
-        for (int i = 0; i < 16; i++) {
+    private static void clearIrisSamplers0(int unitCount) {
+        for (int i = 0; i < Math.max(16, unitCount); i++) {
             IrisRenderSystem.bindSamplerToUnit(i, 0);
         }
     }

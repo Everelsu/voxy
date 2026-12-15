@@ -265,6 +265,11 @@ public class VoxyRenderSystem {
             throw new IllegalStateException("Source depth texture cannot be 0");
         }
 
+        int previousDepthFunc = glGetInteger(GL_DEPTH_FUNC);
+        boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
+        boolean previousDepthTest = glIsEnabled(GL_DEPTH_TEST);
+        int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
+
         TimingStatistics.resetSamplers();
 
         TimingStatistics.all.start();
@@ -354,21 +359,24 @@ public class VoxyRenderSystem {
         {//Reset state manager stuffs
             GlStateManager._glUseProgram(0);
             glUseProgram(0);
-            GlStateManager._enableDepthTest();
-            glEnable(GL_DEPTH_TEST);
             glDisable(GL_STENCIL_TEST);
 
             GlStateManager._glBindVertexArray(0);//Clear binding
             glBindVertexArray(0);
 
-            GlStateManager._activeTexture(GlConst.GL_TEXTURE1);
-            for (int i = 0; i < 12; i++) {
+            // Direct texture bindings bypass Minecraft's cache. Iris extends it beyond
+            // the vanilla 12 units and may reuse those slots in the next pass.
+            int units = this.pipeline instanceof IrisVoxyRenderPipeline iris
+                    ? Math.max(12, iris.textureUnitLimit()) : 12;
+            for (int i = 0; i < units; i++) {
                 GlStateManager._activeTexture(GlConst.GL_TEXTURE0+i);
                 GlStateManager._bindTexture(0);
+                glBindTexture(GL_TEXTURE_2D, 0); // Cached zero can skip the actual unbind.
                 glBindSampler(i, 0);
             }
 
-            IrisUtil.clearIrisSamplers();//Thanks iris (sigh)
+            GlStateManager._activeTexture(previousActiveTexture);
+            IrisUtil.clearIrisSamplers(units);
 
             //TODO: should/needto actually restore all of these, not just clear them
             //Clear all the bindings
@@ -381,8 +389,18 @@ public class VoxyRenderSystem {
             glBlendFunc(0, 0);
             GlStateManager._disableBlend(0);
             glDisable(GL_BLEND);
-            GlStateManager._depthFunc(GL_LESS);
-            glDepthFunc(GL_LESS);
+            // Raw GL calls inside the pipeline can leave the tracker out of sync.
+            GlStateManager._depthFunc(previousDepthFunc);
+            glDepthFunc(previousDepthFunc);
+            GlStateManager._depthMask(previousDepthMask);
+            glDepthMask(previousDepthMask);
+            if (previousDepthTest) {
+                GlStateManager._enableDepthTest();
+                glEnable(GL_DEPTH_TEST);
+            } else {
+                GlStateManager._disableDepthTest();
+                glDisable(GL_DEPTH_TEST);
+            }
 
             //((SodiumShader) Iris.getPipelineManager().getPipelineNullable().getSodiumPrograms().getProgram(DefaultTerrainRenderPasses.CUTOUT).getInterface()).setupState(DefaultTerrainRenderPasses.CUTOUT, fogParameters);
         }

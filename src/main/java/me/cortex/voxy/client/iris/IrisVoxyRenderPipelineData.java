@@ -356,7 +356,7 @@ public class IrisVoxyRenderPipelineData {
     }
 
     private record TextureWSampler(String name, IntSupplier texture, IntSupplier sampler) { }
-    public record ImageSet(String layout, IntConsumer bindingFunction) {
+    public record ImageSet(String layout, IntConsumer bindingFunction, int samplerCount) {
 
     }
     private static ImageSet createImageSet(IrisRenderingPipeline ipipe, IrisShaderPatch patch) {
@@ -465,7 +465,7 @@ public class IrisVoxyRenderPipelineData {
                 }
             }
         };
-        return new ImageSet(builder.toString(), bindingFunction);
+        return new ImageSet(builder.toString(), bindingFunction, samplers.length);
     }
 
     public record SSBOSet(String layout, IntConsumer bindingFunction){}

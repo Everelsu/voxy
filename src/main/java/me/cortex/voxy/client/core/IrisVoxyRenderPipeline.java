@@ -219,6 +219,11 @@ public class IrisVoxyRenderPipeline extends AbstractRenderPipeline {
         }
     }
 
+    int textureUnitLimit() {
+        var images = this.data.getImageSet();
+        return images == null ? 0 : BASE_SAMPLER_BINDING_INDEX + images.samplerCount();
+    }
+
     private void doBindings() {
         this.bindUniforms();
         if (this.data.getSsboSet() != null) {
